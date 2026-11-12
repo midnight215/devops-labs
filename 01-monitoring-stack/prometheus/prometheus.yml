@@ -1,0 +1,30 @@
+global:
+  scrape_interval: 5s
+
+# Long-term storage in VictoriaMetrics
+remote_write:
+  - url: http://victoria:8428/api/v1/write
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['prometheus:9090']
+
+  - job_name: consul
+    metrics_path: /v1/agent/metrics
+    params:
+      format: ['prometheus']
+    static_configs:
+      - targets: ['consul:8500']
+
+  # Targets discovered via Consul: services registered in consul/config/*.json
+  - job_name: consul_services
+    consul_sd_configs:
+      - server: 'consul:8500'
+        services: ['app', 'node_exporter']
+    relabel_configs:
+      - source_labels: [__meta_consul_service]
+        target_label: service
+      - source_labels: [__meta_consul_tags]
+        regex: ',(.*),'
+        target_label: tags

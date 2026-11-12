@@ -1,0 +1,12 @@
+{
+  "service": {
+    "name": "app",
+    "tags": ["web"],
+    "address": "demo_app",
+    "port": 8000,
+    "check": {
+      "http": "http://demo_app:8000/metrics",
+      "interval": "10s"
+    }
+  }
+}

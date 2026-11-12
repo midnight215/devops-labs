@@ -1,0 +1,36 @@
+---
+- name: Backup original sshd_config
+  ansible.builtin.copy:
+    src: /etc/ssh/sshd_config
+    dest: /etc/ssh/sshd_config.orig
+    remote_src: true
+    force: false
+    mode: "0600"
+
+- name: Harden sshd_config
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?\s*{{ item.key }}\s+'
+    line: "{{ item.key }} {{ item.value }}"
+    validate: /usr/sbin/sshd -t -f %s
+  loop:
+    - { key: PasswordAuthentication, value: "{{ sshd_password_authentication }}" }
+    - { key: PubkeyAuthentication,   value: "{{ sshd_pubkey_authentication }}" }
+    - { key: PermitRootLogin,        value: "{{ sshd_permit_root_login }}" }
+  notify: Restart sshd
+
+# Ubuntu cloud images re-enable password auth in sshd_config.d (loaded first)
+- name: Find drop-in configs that override PasswordAuthentication
+  ansible.builtin.find:
+    paths: /etc/ssh/sshd_config.d
+    patterns: "*.conf"
+    contains: '^\s*PasswordAuthentication\s+yes'
+  register: sshd_dropins
+
+- name: Disable password auth in drop-in configs
+  ansible.builtin.lineinfile:
+    path: "{{ item.path }}"
+    regexp: '^\s*PasswordAuthentication\s+'
+    line: "PasswordAuthentication {{ sshd_password_authentication }}"
+  loop: "{{ sshd_dropins.files }}"
+  notify: Restart sshd

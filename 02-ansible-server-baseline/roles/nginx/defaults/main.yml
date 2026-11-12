@@ -1,0 +1,2 @@
+domain_name: example.com
+nginx_web_root: "/var/www/{{ domain_name }}"

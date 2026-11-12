@@ -1,0 +1,77 @@
+services:
+
+  consul:
+    image: hashicorp/consul:1.22.0
+    container_name: consul
+    command: agent -dev -client=0.0.0.0 -config-dir=/consul/config
+    ports:
+      - "8500:8500"
+      - "8600:8600/udp"
+    volumes:
+      - ./consul/config:/consul/config:ro
+    restart: unless-stopped
+
+  demo_app:
+    build: ./app
+    container_name: demo_app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - consul
+    restart: unless-stopped
+
+  node_exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: node_exporter
+    command:
+      - --path.rootfs=/host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    ports:
+      - "9100:9100"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - consul
+      - victoria
+    restart: unless-stopped
+
+  victoria:
+    image: victoriametrics/victoria-metrics:v1.102.0
+    container_name: victoria
+    command:
+      - --storageDataPath=/victoria
+      - --retentionPeriod=30d
+    volumes:
+      - vmdata:/victoria
+    ports:
+      - "8428:8428"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - victoria
+    restart: unless-stopped
+
+volumes:
+  vmdata:
+  grafana-data:

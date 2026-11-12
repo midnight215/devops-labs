@@ -1,0 +1,10 @@
+.env
+.vault_pass*
+**/group_vars/all/vault.yml
+**/inventory.yml
+*.retry
+03-private-registry/certs/
+03-private-registry/auth/
+*.key
+*.crt
+__pycache__/
